@@ -4,7 +4,7 @@ import streamlit as st
 st.set_page_config(page_title="Nifty Pro Radar 2-in-1", layout="centered")
 
 st.title("📱 Nifty Pro Trading Radar")
-st.caption("Immediate (50-100 Pt) और Major Support/Resistance ट्रैकर")
+st.caption("Entry, Target, Stop-Loss और Fake Breakout ट्रैकर")
 
 uploaded_file = st.file_uploader(
     "NSE Option Chain CSV फाइल यहाँ अपलोड करें", type=["csv"]
@@ -49,7 +49,7 @@ if uploaded_file is not None:
     ].copy()
 
     tab1, tab2 = st.tabs(
-        ["📊 App 1: SL Hunt & PCR", "🎯 App 2: Near (50-100) & Major Levels"]
+        ["📊 App 1: SL Hunt & PCR", "🎯 App 2: Entry, Target & SL Plan"]
     )
 
     # ==========================================
@@ -86,38 +86,50 @@ if uploaded_file is not None:
                 st.metric("⚖️ Intraday PCR", intraday_pcr)
 
             st.divider()
+            st.subheader("🧭 App 1 का सीधा निष्कर्ष (SL + PCR)")
 
-            if (max_ce["Strike"] - spot_price) <= 100 and max_ce[
-                "CE_Chg_OI"
-            ] < 0:
-                st.error(
-                    f"🚨 ALERT: {int(max_ce['Strike'])} पर Call Writers के SL"
-                    " कट रहे हैं! ऊपर तेज़ मूव संभव।"
+            ce_sl_hunting = (max_ce["Strike"] - spot_price) <= 100 and max_ce["CE_Chg_OI"] < 0
+            pe_sl_hunting = (spot_price - max_pe["Strike"]) <= 100 and max_pe["PE_Chg_OI"] < 0
+
+            if ce_sl_hunting and intraday_pcr >= 1.0:
+                st.success(
+                    f"🟢 मजबूत खरीद संकेत (BUY / तेज़ी): {int(max_ce['Strike'])} पर Call Writers के SL कट रहे हैं और PCR ({intraday_pcr}) भी तेज़ी दिखा रहा है।"
                 )
-            elif (spot_price - max_pe["Strike"]) <= 100 and max_pe[
-                "PE_Chg_OI"
-            ] < 0:
+            elif pe_sl_hunting and intraday_pcr <= 1.0:
                 st.error(
-                    f"🚨 ALERT: {int(max_pe['Strike'])} पर Put Writers के SL"
-                    " कट रहे हैं! नीचे गिरावट संभव।"
+                    f"🔴 मजबूत बिक्री संकेत (SELL / मंदी): {int(max_pe['Strike'])} पर Put Writers के SL कट रहे हैं और PCR ({intraday_pcr}) भी मंदी दिखा रहा है।"
+                )
+            elif ce_sl_hunting:
+                st.info(
+                    f"📈 हल्का खरीद संकेत (Short Covering): {int(max_ce['Strike'])} पर SL कट रहे हैं।"
+                )
+            elif pe_sl_hunting:
+                st.warning(
+                    f"📉 हल्का बिक्री संकेत (Long Unwinding): {int(max_pe['Strike'])} पर SL कट रहे हैं।"
+                )
+            elif intraday_pcr >= 1.25:
+                st.success(
+                    f"🟢 रुझान तेज़ी का (Bullish): PCR ({intraday_pcr}) मजबूत है—गिरावट पर खरीदने के मौके देखें।"
+                )
+            elif intraday_pcr <= 0.75:
+                st.error(
+                    f"🔴 रुझान मंदी का (Bearish): PCR ({intraday_pcr}) कमज़ोर है—उछाल पर बेचने के मौके देखें।"
                 )
             else:
-                st.info("⏳ बाज़ार अभी रेंज में है। SL हंट का इंतज़ार करें।")
+                st.info(
+                    f"🟡 इंतज़ार करें (Sideways): PCR ({intraday_pcr}) बीच में है।"
+                )
 
+            st.divider()
             st.bar_chart(filtered_df.set_index("Strike")[["CE_OI", "PE_OI"]])
 
     # ==========================================
-    # APP 2: Immediate (50-100 Pt) + Major Levels & Trap Detector
+    # APP 2: Entry, Target, SL & Trap Detector
     # ==========================================
     with tab2:
-        filtered_df["Res_Power"] = filtered_df["CE_OI"] + (
-            filtered_df["CE_Vol"] * 0.5
-        )
-        filtered_df["Sup_Power"] = filtered_df["PE_OI"] + (
-            filtered_df["PE_Vol"] * 0.5
-        )
+        filtered_df["Res_Power"] = filtered_df["CE_OI"] + (filtered_df["CE_Vol"] * 0.5)
+        filtered_df["Sup_Power"] = filtered_df["PE_OI"] + (filtered_df["PE_Vol"] * 0.5)
 
-        # 1. करीबी रेंज (Spot से 0 से 100 पॉइंट ऊपर और नीचे)
         near_above = filtered_df[
             (filtered_df["Strike"] >= spot_price)
             & (filtered_df["Strike"] <= spot_price + 100)
@@ -127,73 +139,79 @@ if uploaded_file is not None:
             & (filtered_df["Strike"] >= spot_price - 100)
         ]
 
-        # 2. बड़ी रेंज (पूरे 1000 पॉइंट में)
         above_s = filtered_df[filtered_df["Strike"] >= spot_price]
         below_s = filtered_df[filtered_df["Strike"] <= spot_price]
 
-        if not near_above.empty and not near_below.empty:
+        if not near_above.empty and not near_below.empty and not above_s.empty and not below_s.empty:
             imm_res = near_above.loc[near_above["Res_Power"].idxmax()]
             imm_sup = near_below.loc[near_below["Sup_Power"].idxmax()]
-
-            st.subheader("⚡ पहला पड़ाव (50–100 पॉइंट रेंज)")
-            st.caption(
-                "बाज़ार बड़े लेवल तक जाने से पहले यहाँ से भी मुड़ सकता है:"
-            )
-            nc1, nc2 = st.columns(2)
-            with nc1:
-                st.metric(
-                    label="🚧 करीबी Resistance (Immediate)",
-                    value=int(imm_res["Strike"]),
-                    delta=f"Chg OI: {int(imm_res['CE_Chg_OI']):+}",
-                )
-            with nc2:
-                st.metric(
-                    label="🛟 करीबी Support (Immediate)",
-                    value=int(imm_sup["Strike"]),
-                    delta=f"Chg OI: {int(imm_sup['PE_Chg_OI']):+}",
-                )
-
-        if not above_s.empty and not below_s.empty:
             strong_res = above_s.loc[above_s["Res_Power"].idxmax()]
             strong_sup = below_s.loc[below_s["Sup_Power"].idxmax()]
 
-            st.divider()
-            st.subheader("🏛️ बड़ी दीवार (Major Range)")
-            c1, c2 = st.columns(2)
-            with c1:
-                st.metric(
-                    label="🧱 बड़ा Resistance (Major)",
-                    value=int(strong_res["Strike"]),
-                    delta=f"OI: {int(strong_res['CE_OI']):,}",
-                )
-            with c2:
-                st.metric(
-                    label="🛡️ बड़ा Support (Major)",
-                    value=int(strong_sup["Strike"]),
-                    delta=f"OI: {int(strong_sup['PE_OI']):,}",
-                )
+            st.subheader("⚡ पहला पड़ाव (50–100 पॉइंट रेंज)")
+            nc1, nc2 = st.columns(2)
+            with nc1:
+                st.metric("🚧 करीबी Resistance", int(imm_res["Strike"]), f"Chg OI: {int(imm_res['CE_Chg_OI']):+}")
+            with nc2:
+                st.metric("🛟 करीबी Support", int(imm_sup["Strike"]), f"Chg OI: {int(imm_sup['PE_Chg_OI']):+}")
 
             st.divider()
 
-            # --- करीबी लेवल पर भी Fake Breakout / Reversal जांच ---
+            # --- नया फीचर: स्पष्ट ENTRY, TARGET और STOP-LOSS बॉक्स ---
+            net_pe_chg = filtered_df["PE_Chg_OI"].sum()
+            net_ce_chg = filtered_df["CE_Chg_OI"].sum()
+            total_pe_vol = filtered_df["PE_Vol"].sum()
+            total_ce_vol = filtered_df["CE_Vol"].sum()
+
+            st.subheader("📋 पेपर ट्रेडिंग प्लान (Nifty Spot के आधार पर)")
+
+            if net_pe_chg > net_ce_chg:
+                # Bullish Setup (खरीदारी की योजना)
+                entry_lvl = int(imm_sup["Strike"])
+                # अगर करीबी Resistance बहुत पास है तो बड़े Resistance को टारगेट बनाएं, अन्यथा करीबी से 10 पॉइंट पहले निकलें
+                raw_target = int(strong_res["Strike"]) if (imm_res["Strike"] - spot_price) < 30 else int(imm_res["Strike"])
+                safe_target = raw_target - 10  # रुकावट से 10 पॉइंट पहले सुरक्षित एग्जिट
+                sl_lvl = entry_lvl - 25
+
+                st.success("🚀 दिशा: BUY (Call Side / तेज़ी का प्लान)")
+                t1, t2, t3 = st.columns(3)
+                t1.metric("🛒 Entry (खरीद ज़ोन)", f"{entry_lvl} - {entry_lvl + 15}")
+                t2.metric("🎯 Safe Target (पहले निकलें)", f"{safe_target}")
+                t3.metric("🛑 Stop-Loss", f"{sl_lvl}")
+                st.caption(f"💡 सुझाव: Resistance ({raw_target}) से 10 पॉइंट पहले ({safe_target}) पर मुनाफा बुक करने का अभ्यास करें।")
+
+            elif net_ce_chg > net_pe_chg:
+                # Bearish Setup (बिक्री की योजना)
+                entry_lvl = int(imm_res["Strike"])
+                raw_target = int(strong_sup["Strike"]) if (spot_price - imm_sup["Strike"]) < 30 else int(imm_sup["Strike"])
+                safe_target = raw_target + 10  # सपोर्ट से 10 पॉइंट पहले सुरक्षित एग्जिट
+                sl_lvl = entry_lvl + 25
+
+                st.error("🔻 दिशा: SELL (Put Side / मंदी का प्लान)")
+                t1, t2, t3 = st.columns(3)
+                t1.metric("🛒 Entry (बिक्री ज़ोन)", f"{entry_lvl - 15} - {entry_lvl}")
+                t2.metric("🎯 Safe Target (पहले निकलें)", f"{safe_target}")
+                t3.metric("🛑 Stop-Loss", f"{sl_lvl}")
+                st.caption(f"💡 सुझाव: Support ({raw_target}) से 10 पॉइंट पहले ({safe_target}) पर बाहर निकलने का अभ्यास करें।")
+
+            else:
+                st.info("⚖️ दिशा: NO TRADE (बाज़ार बिल्कुल बराबर है, अभी एंट्री न लें)")
+
+            st.divider()
+
+            # --- करीबी मोड़ और Fake Breakout जांच ---
             st.markdown("#### 🕵️ करीबी मोड़ और Fake Breakout जांच")
             trap_found = False
 
-            if not near_above.empty and imm_res["CE_Chg_OI"] > 0:
+            if imm_res["CE_Chg_OI"] > 0:
                 st.warning(
-                    f"⚠️ सतर्क रहें: भाव {int(imm_res['Strike'])} के करीबी"
-                    f" Resistance के पास है और वहाँ +{int(imm_res['CE_Chg_OI']):,}"
-                    " नई Call राइटिंग जुड़ी है। बाज़ार बड़े लेवल से पहले ही"
-                    " यहाँ से नीचे मुड़ सकता है!"
+                    f"⚠️ सतर्क रहें: {int(imm_res['Strike'])} के करीबी Resistance पर +{int(imm_res['CE_Chg_OI']):,} नई Call राइटिंग जुड़ी है। यहाँ से बाज़ार नीचे मुड़ सकता है!"
                 )
                 trap_found = True
 
-            if not near_below.empty and imm_sup["PE_Chg_OI"] > 0:
+            if imm_sup["PE_Chg_OI"] > 0:
                 st.warning(
-                    f"⚠️ सतर्क रहें: भाव {int(imm_sup['Strike'])} के करीबी"
-                    f" Support के पास है और वहाँ +{int(imm_sup['PE_Chg_OI']):,}"
-                    " नई Put राइटिंग जुड़ी है। बाज़ार बड़े सपोर्ट से पहले ही"
-                    " यहाँ से ऊपर पलट सकता है!"
+                    f"⚠️ सतर्क रहें: {int(imm_sup['Strike'])} के करीबी Support पर +{int(imm_sup['PE_Chg_OI']):,} नई Put राइटिंग जुड़ी है। यहाँ से बाज़ार ऊपर पलट सकता है!"
                 )
                 trap_found = True
 
@@ -201,27 +219,8 @@ if uploaded_file is not None:
                 st.success("✅ करीबी 50-100 पॉइंट की रेंज में रास्ता साफ है।")
 
             st.divider()
-
-            # कुल रुझान
-            net_pe_chg = filtered_df["PE_Chg_OI"].sum()
-            net_ce_chg = filtered_df["CE_Chg_OI"].sum()
-            total_pe_vol = filtered_df["PE_Vol"].sum()
-            total_ce_vol = filtered_df["CE_Vol"].sum()
-
-            if net_pe_chg > (net_ce_chg * 1.4) and total_pe_vol > total_ce_vol:
-                st.success("🚀 कुल रुझान: STRONG BUY (मजबूत तेज़ी)")
-            elif (
-                net_ce_chg > (net_pe_chg * 1.4) and total_ce_vol > total_pe_vol
-            ):
-                st.error("🔻 कुल रुझान: STRONG SELL (मजबूत मंदी)")
-            elif net_pe_chg > net_ce_chg:
-                st.info("📈 कुल रुझान: WEAK BUY (हल्की तेज़ी)")
-            elif net_ce_chg > net_pe_chg:
-                st.warning("📉 कुल रुझान: WEAK SELL (हल्की मंदी)")
-            else:
-                st.info("⚖️ कुल रुझान: SIDEWAYS / NEUTRAL")
-else:
-    st.info(
-        "👆 NSE की वेबसाइट से Option Chain की CSV फाइल अपलोड करें—दोनों ऐप्स एक"
-        " साथ चालू हो जाएंगे।"
-    )
+            st.subheader("🏛️ बड़ी दीवार (Major Range)")
+            c1, c2 = st.columns(2)
+            with c1:
+                st.metric("🧱 बड़ा Resistance (Major)", int(strong_res["Strike"]), f"OI: {int(strong_res['CE_OI']):,}")
+            with c2:
