@@ -52,9 +52,6 @@ if uploaded_file is not None:
         ["📊 App 1: SL Hunt & PCR", "🎯 App 2: Entry, Target & SL Plan"]
     )
 
-    # ==========================================
-    # APP 1: SL Hunt & PCR
-    # ==========================================
     with tab1:
         near_pe_oi = filtered_df["PE_OI"].sum()
         near_ce_oi = filtered_df["CE_OI"].sum()
@@ -123,9 +120,6 @@ if uploaded_file is not None:
             st.divider()
             st.bar_chart(filtered_df.set_index("Strike")[["CE_OI", "PE_OI"]])
 
-    # ==========================================
-    # APP 2: Entry, Target, SL & Trap Detector
-    # ==========================================
     with tab2:
         filtered_df["Res_Power"] = filtered_df["CE_OI"] + (filtered_df["CE_Vol"] * 0.5)
         filtered_df["Sup_Power"] = filtered_df["PE_OI"] + (filtered_df["PE_Vol"] * 0.5)
@@ -157,20 +151,15 @@ if uploaded_file is not None:
 
             st.divider()
 
-            # --- नया फीचर: स्पष्ट ENTRY, TARGET और STOP-LOSS बॉक्स ---
             net_pe_chg = filtered_df["PE_Chg_OI"].sum()
             net_ce_chg = filtered_df["CE_Chg_OI"].sum()
-            total_pe_vol = filtered_df["PE_Vol"].sum()
-            total_ce_vol = filtered_df["CE_Vol"].sum()
 
             st.subheader("📋 पेपर ट्रेडिंग प्लान (Nifty Spot के आधार पर)")
 
             if net_pe_chg > net_ce_chg:
-                # Bullish Setup (खरीदारी की योजना)
                 entry_lvl = int(imm_sup["Strike"])
-                # अगर करीबी Resistance बहुत पास है तो बड़े Resistance को टारगेट बनाएं, अन्यथा करीबी से 10 पॉइंट पहले निकलें
                 raw_target = int(strong_res["Strike"]) if (imm_res["Strike"] - spot_price) < 30 else int(imm_res["Strike"])
-                safe_target = raw_target - 10  # रुकावट से 10 पॉइंट पहले सुरक्षित एग्जिट
+                safe_target = raw_target - 10
                 sl_lvl = entry_lvl - 25
 
                 st.success("🚀 दिशा: BUY (Call Side / तेज़ी का प्लान)")
@@ -181,10 +170,9 @@ if uploaded_file is not None:
                 st.caption(f"💡 सुझाव: Resistance ({raw_target}) से 10 पॉइंट पहले ({safe_target}) पर मुनाफा बुक करने का अभ्यास करें।")
 
             elif net_ce_chg > net_pe_chg:
-                # Bearish Setup (बिक्री की योजना)
                 entry_lvl = int(imm_res["Strike"])
                 raw_target = int(strong_sup["Strike"]) if (spot_price - imm_sup["Strike"]) < 30 else int(imm_sup["Strike"])
-                safe_target = raw_target + 10  # सपोर्ट से 10 पॉइंट पहले सुरक्षित एग्जिट
+                safe_target = raw_target + 10
                 sl_lvl = entry_lvl + 25
 
                 st.error("🔻 दिशा: SELL (Put Side / मंदी का प्लान)")
@@ -198,8 +186,6 @@ if uploaded_file is not None:
                 st.info("⚖️ दिशा: NO TRADE (बाज़ार बिल्कुल बराबर है, अभी एंट्री न लें)")
 
             st.divider()
-
-            # --- करीबी मोड़ और Fake Breakout जांच ---
             st.markdown("#### 🕵️ करीबी मोड़ और Fake Breakout जांच")
             trap_found = False
 
@@ -224,3 +210,6 @@ if uploaded_file is not None:
             with c1:
                 st.metric("🧱 बड़ा Resistance (Major)", int(strong_res["Strike"]), f"OI: {int(strong_res['CE_OI']):,}")
             with c2:
+                st.metric("🛡️ बड़ा Support (Major)", int(strong_sup["Strike"]), f"OI: {int(strong_sup['PE_OI']):,}")
+else:
+    st.info("👆 NSE की वेबसाइट से Option Chain की CSV फाइल अपलोड करें—दोनों ऐप्स एक साथ चालू हो जाएंगे।")
