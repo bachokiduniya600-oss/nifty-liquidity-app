@@ -1,4 +1,5 @@
 import streamlit as st
+import pandas as pd
 
 st.set_page_config(page_title="Liquidity Radar", layout="centered")
 
@@ -12,7 +13,7 @@ option_chain_data = [
     {"Strike": 23700, "CE_OI": 2200000, "CE_Chg_OI": 200000,  "PE_OI": 9200000, "PE_Chg_OI": 1500000},
     {"Strike": 23800, "CE_OI": 5500000, "CE_Chg_OI": 900000,  "PE_OI": 5800000, "PE_Chg_OI": 850000},
     {"Strike": 23900, "CE_OI": 9800000, "CE_Chg_OI": -450000, "PE_OI": 1800000, "PE_Chg_OI": 120000},
-    {"Strike": 24000, "CE_OI": 8500000, "CE_Chg_OI": 1100000, "PE_OI": 900000,  "PE_Chg_OI": 50000},
+    {"Strike": 24000, "CE_OI": 8500000, "CE_Chg_OI": 1100000, "PE_OI": 900000,  "PE_OI": 50000},
 ]
 df = pd.DataFrame(option_chain_data)
 
