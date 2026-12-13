@@ -69,7 +69,6 @@ if uploaded_file is not None:
         st.rerun()
     elif fp != hist[-1]["fp"]:
         st.error("⚠️ यह पुरानी CSV फाइल पहले ही अपलोड हो चुकी है।")
-
 if len(st.session_state.csv_history) > 0:
     df = st.session_state.csv_history[-1]["df"].copy()
     act = df[(df["CE_LTP"] > 0) & (df["PE_LTP"] > 0)].copy()
@@ -185,3 +184,50 @@ if len(st.session_state.csv_history) > 0:
                 stop_sig, stop_msg = True, f"बाज़ार रुकावट ({int(up_t['Strike'])}) पर खड़ा है।"
             elif dist_s <= 15 and (d_pe > 0 or dn_t["PE_Chg_OI"] > 0):
                 stop_sig, stop_msg = True, f"बाज़ार सपोर्ट ({int(dn_t['Strike'])}) पर खड़ा है।"
+            elif adv > 0 and 22 <= adv <= 28:
+                stop_sig, stop_msg = True, f"शेयर बंटे हुए हैं ({adv}/50 हरे)।"
+
+            if stop_sig:
+                st.error(f"🛑 **अभी रुकें (NO BUY / WAIT):** {stop_msg}")
+
+            st.subheader("🎯 अंतिम Entry, Safe Exit और Stop-Loss प्लान")
+            b_sc = (2 if (has_cmp and d_pe > d_ce) else (1 if (not has_cmp and foc["PE_Chg_OI"].sum() > foc["CE_Chg_OI"].sum()) else 0)) + (1 if adv >= 30 else 0)
+            s_sc = (2 if (has_cmp and d_ce > d_pe) else (1 if (not has_cmp and foc["CE_Chg_OI"].sum() > foc["PE_Chg_OI"].sum()) else 0)) + (1 if (0 < adv <= 20) else 0)
+
+            verdict_text = "Neutral"
+            if stop_sig:
+                verdict_text = f"STOP / WAIT ({stop_msg})"
+                st.warning("⏳ **अंतिम सलाह: अभी नया ट्रेड न लें।**")
+            elif b_sc > s_sc:
+                p_tgt = int(up_t["Strike"]) - 10 if dist_r > 25 else max_up - 10
+                p_sl = int(dn_t["Strike"]) - 15 if dist_s <= 60 else spot - 30
+                verdict_text = f"BUY (Entry: {spot}, Target: {p_tgt}, SL: {p_sl})"
+                st.success("🚀 **अंतिम फैसला: BUY (Call Side / तेज़ी का ट्रेड)**")
+                p1, p2, p3 = st.columns(3)
+                p1.metric("🛒 Entry", f"{spot}")
+                p2.metric("🏁 Safe Exit", f"{p_tgt}")
+                p3.metric("🛑 Stop-Loss", f"{p_sl}")
+            elif s_sc > b_sc:
+                p_tgt = int(dn_t["Strike"]) + 10 if dist_s > 25 else max_dn + 10
+                p_sl = int(up_t["Strike"]) + 15 if dist_r <= 60 else spot + 30
+                verdict_text = f"SELL (Entry: {spot}, Target: {p_tgt}, SL: {p_sl})"
+                st.error("🔻 **अंतिम फैसला: SELL (Put Side / मंदी का ट्रेड)**")
+                p1, p2, p3 = st.columns(3)
+                p1.metric("🛒 Entry", f"{spot}")
+                p2.metric("🏁 Safe Exit", f"{p_tgt}")
+                p3.metric("🛑 Stop-Loss", f"{p_sl}")
+            else:
+                st.info("⚖️ **अंतिम फैसला: इंतज़ार करें (Neutral)**")
+
+            st.divider()
+            st.subheader("📸 डबल कन्फर्मेशन: 5-Min चार्ट फोटो (Optional)")
+            chart_img = st.file_uploader("5-मिनट चार्ट का स्क्रीनशॉट यहाँ डालें", type=["png", "jpg", "jpeg"], key="opt_chart")
+            if chart_img is not None:
+                img_obj = Image.open(chart_img)
+                st.image(img_obj, caption="5-Min Chart", use_container_width=True)
+                if st.button("🔍 डेटा + चार्ट का पक्का फैसला लें", type="primary"):
+                    if not api_key:
+                        st.error("⚠️ कृपया Streamlit Secrets में अपनी Google API Key डालें।")
+                    else:
+                        with st.spinner("AI डेटा और चार्ट का मिलान कर रहा है..."):
+                            try:
