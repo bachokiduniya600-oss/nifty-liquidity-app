@@ -68,7 +68,7 @@ if uploaded_file is not None:
         hist.append({"time": get_ist(), "name": uploaded_file.name, "fp": fp, "df": new_df.copy()})
         st.rerun()
     elif fp != hist[-1]["fp"]:
-        st.error("⚠️ रुकें! यह पुरानी CSV फाइल आप पहले ही अपलोड कर चुके हैं। कृपया नई CSV चुनें।")
+        st.error("⚠️ रुकें! यह पुरानी CSV फाइल आप पहले ही अपलोड कर चुके हैं।")
 
 if len(st.session_state.csv_history) > 0:
     df = st.session_state.csv_history[-1]["df"].copy()
