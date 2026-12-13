@@ -231,3 +231,11 @@ if len(st.session_state.csv_history) > 0:
                     else:
                         with st.spinner("AI डेटा और चार्ट का मिलान कर रहा है..."):
                             try:
+                                client = genai.Client(api_key=api_key)
+                                ai_prompt = f"Nifty 50 डेटा निष्कर्ष: '{verdict_text}', Resistance {int(up_t['Strike'])}, Support {int(dn_t['Strike'])}। इस 5-मिनट चार्ट फोटो को देखकर हिंदी में 3 बिंदुओं में बताएं: 1. क्या चार्ट डेटा का साथ दे रहा है? 2. क्या कोई Fake Breakout दिख रहा है? 3. अंतिम फैसला: [✅ पक्का ट्रेड लें (10-15 Min) / ⚠️ रुकें]।"
+                                res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=list((ai_prompt, img_obj)))
+                                st.markdown(res.text)
+                            except Exception as e:
+                                st.error(f"एरर आया: {e}")
+else:
+    st.info("👆 NSE की वेबसाइट से Option Chain की CSV फाइल अपलोड करें—तीनों ऐप्स एक साथ चालू हो जाएंगे।")
