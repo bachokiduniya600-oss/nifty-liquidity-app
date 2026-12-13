@@ -4,27 +4,23 @@ import streamlit as st
 
 st.set_page_config(page_title="Nifty Pro Radar 3-in-1", layout="centered")
 
-# भारतीय समय (IST) निकालने का फंक्शन
 def get_ist_time():
     ist = timezone(timedelta(hours=5, minutes=30))
     return datetime.now(ist).strftime("%I:%M:%S %p")
 
-# कॉमन ऑटो-मेमोरी (तीनों ऐप्स के लिए एक साथ काम करेगी)
 if "csv_history" not in st.session_state:
     st.session_state.csv_history = []
 
 st.title("📱 Nifty Pro Trading Radar (3-in-1)")
 st.caption("कॉमन ऑटो-मेमोरी, 5-Min Live Compare और Final Entry-Exit प्लान")
 
-# 1. एक ही जगह मुख्य Option Chain CSV अपलोड करें
 uploaded_file = st.file_uploader(
     "1️⃣ NSE Option Chain CSV फाइल यहाँ अपलोड करें", type=["csv"]
 )
 
-# 2. कॉमन मेमोरी कंट्रोल बटन (तीनों ऐप्स के लिए ऊपर ही उपलब्ध)
 if len(st.session_state.csv_history) > 0:
     st.caption(
-        f"📂 मेमोरी में सुरक्षित फाइलें: **{len(st.session_state.csv_history)}** | ताज़ा अपलोड: **{st.session_state.csv_history[-1]['name']}** ({st.session_state.csv_history[-1]['time']})"
+        f"📂 मेमोरी में फाइलें: **{len(st.session_state.csv_history)}** | ताज़ा: **{st.session_state.csv_history[-1]['name']}** ({st.session_state.csv_history[-1]['time']})"
     )
     mem_c1, mem_c2 = st.columns(2)
     with mem_c1:
@@ -42,7 +38,6 @@ def clean_num(val):
         return 0.0
     return float(str(val).replace(",", "").strip())
 
-# नई फाइल अपलोड होने पर उसे प्रोसेस करें और मेमोरी में डालें
 if uploaded_file is not None:
     raw_df = pd.read_csv(uploaded_file, skiprows=2, header=None)
 
@@ -61,7 +56,6 @@ if uploaded_file is not None:
 
     new_df = new_df[new_df["Strike"] > 0].reset_index(drop=True)
 
-    # डेटा फिंगरप्रिंट चेक (डुप्लीकेट फाइल रोकने के लिए)
     fingerprint = (
         float(new_df["CE_OI"].sum()),
         float(new_df["PE_OI"].sum()),
@@ -93,11 +87,9 @@ if uploaded_file is not None:
                 "⚠️ रुकें! यह पुरानी CSV फाइल आप पहले ही अपलोड कर चुके हैं। कृपया नई डाउनलोड की गई CSV फाइल चुनें।"
             )
 
-# मेमोरी में मौजूद सबसे ताज़ा फाइल से तीनों ऐप्स चलाएं
 if len(st.session_state.csv_history) > 0:
     df = st.session_state.csv_history[-1]["df"].copy()
 
-    # Spot Price का अनुमान
     active_df = df[(df["CE_LTP"] > 0) & (df["PE_LTP"] > 0)].copy()
     if not active_df.empty:
         active_df["diff"] = (active_df["CE_LTP"] - active_df["PE_LTP"]).abs()
@@ -113,16 +105,12 @@ if len(st.session_state.csv_history) > 0:
         & (df["Strike"] <= spot_price + 1000)
     ].copy()
 
-    # --- तीनों एप्लिकेशन के लिए टैब्स ---
     tab1, tab2, tab3 = st.tabs([
         "📊 App 1: SL & PCR",
         "🎯 App 2: Entry & Target",
-        "🚀 App 3: 5-Min Compare & Final Plan",
+        "🚀 App 3: 5-Min Compare & Plan",
     ])
 
-    # ==========================================
-    # APP 1: पुराना SL Hunt & PCR (सुरक्षित)
-    # ==========================================
     with tab1:
         near_pe_oi = filtered_df["PE_OI"].sum()
         near_ce_oi = filtered_df["CE_OI"].sum()
@@ -169,9 +157,6 @@ if len(st.session_state.csv_history) > 0:
             st.divider()
             st.bar_chart(filtered_df.set_index("Strike")[["CE_OI", "PE_OI"]])
 
-    # ==========================================
-    # APP 2: पुराना Entry, Target & SL Plan (सुरक्षित)
-    # ==========================================
     with tab2:
         filtered_df["Res_Power"] = filtered_df["CE_OI"] + (filtered_df["CE_Vol"] * 0.5)
         filtered_df["Sup_Power"] = filtered_df["PE_OI"] + (filtered_df["PE_Vol"] * 0.5)
@@ -223,3 +208,18 @@ if len(st.session_state.csv_history) > 0:
                 t1, t2, t3 = st.columns(3)
                 t1.metric("🛒 Entry (बिक्री ज़ोन)", f"{entry_lvl - 15} - {entry_lvl}")
                 t2.metric("🎯 Safe Target (पहले निकलें)", f"{safe_target}")
+                t3.metric("🛑 Stop-Loss", f"{sl_lvl}")
+            else:
+                st.info("⚖️ दिशा: NO TRADE (बाज़ार बिल्कुल बराबर है, अभी एंट्री न लें)")
+
+            st.divider()
+            st.markdown("#### 🕵️ करीबी मोड़ और Fake Breakout जांच")
+            trap_found = False
+
+            if imm_res["CE_Chg_OI"] > 0:
+                st.warning(f"⚠️ सतर्क रहें: {int(imm_res['Strike'])} के करीबी Resistance पर +{int(imm_res['CE_Chg_OI']):,} नई Call राइटिंग जुड़ी है।")
+                trap_found = True
+            if imm_sup["PE_Chg_OI"] > 0:
+                st.warning(f"⚠️ सतर्क रहें: {int(imm_sup['Strike'])} के करीबी Support पर +{int(imm_sup['PE_Chg_OI']):,} नई Put राइटिंग जुड़ी है।")
+                trap_found = True
+            if not trap_found:
