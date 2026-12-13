@@ -25,7 +25,7 @@ with st.sidebar:
         st.success("✅ Google API Key सेव है!")
         api_key = saved_key
     else:
-        api_key = st.text_input("Google Gemini API Key (सिर्फ चार्ट के लिए)", type="password")
+        api_key = st.text_input("Google Gemini API Key", type="password")
 
 st.title("📱 Nifty Pro Trading Radar (3-in-1)")
 st.caption("कॉमन ऑटो-मेमोरी, 5-Min Live Compare और Final Entry-Exit प्लान")
@@ -34,14 +34,14 @@ uploaded_file = st.file_uploader("1️⃣ NSE Option Chain CSV फाइल य�
 
 if len(st.session_state.csv_history) > 0:
     last_item = st.session_state.csv_history[-1]
-    st.caption(f"📂 मेमोरी में फाइलें: **{len(st.session_state.csv_history)}** | ताज़ा: **{last_item['name']}** ({last_item['time']})")
+    st.caption(f"📂 मेमोरी: **{len(st.session_state.csv_history)} फाइल** | ताज़ा: **{last_item['name']}** ({last_item['time']})")
     c_u, c_r = st.columns(2)
     with c_u:
-        if len(st.session_state.csv_history) > 1 and st.button("↩️ आखिरी फाइल हटाएं (Undo)", use_container_width=True):
+        if len(st.session_state.csv_history) > 1 and st.button("↩️ Undo", use_container_width=True):
             st.session_state.csv_history.pop()
             st.rerun()
     with c_r:
-        if st.button("🗑️ पूरी मेमोरी साफ करें (Reset)", use_container_width=True):
+        if st.button("🗑️ Reset मेमोरी", use_container_width=True):
             st.session_state.csv_history = []
             st.rerun()
 
@@ -68,7 +68,7 @@ if uploaded_file is not None:
         hist.append({"time": get_ist(), "name": uploaded_file.name, "fp": fp, "df": new_df.copy()})
         st.rerun()
     elif fp != hist[-1]["fp"]:
-        st.error("⚠️ रुकें! यह पुरानी CSV फाइल आप पहले ही अपलोड कर चुके हैं।")
+        st.error("⚠️ यह पुरानी CSV फाइल पहले ही अपलोड हो चुकी है।")
 
 if len(st.session_state.csv_history) > 0:
     df = st.session_state.csv_history[-1]["df"].copy()
@@ -85,26 +85,22 @@ if len(st.session_state.csv_history) > 0:
         if not abv.empty and not blw.empty:
             m_ce, m_pe = abv.loc[abv["CE_OI"].idxmax()], blw.loc[blw["PE_OI"].idxmax()]
             c1, c2, c3 = st.columns(3)
-            c1.metric("🔼 ऊपर का बड़ा SL", int(m_ce["Strike"]), f"OI: {int(m_ce['CE_OI']):,}")
-            c2.metric("🔽 नीचे का बड़ा SL", int(m_pe["Strike"]), f"OI: {int(m_pe['PE_OI']):,}")
-            c3.metric("⚖️ Intraday PCR", pcr)
+            c1.metric("🔼 ऊपर का SL", int(m_ce["Strike"]), f"OI: {int(m_ce['CE_OI']):,}")
+            c2.metric("🔽 नीचे का SL", int(m_pe["Strike"]), f"OI: {int(m_pe['PE_OI']):,}")
+            c3.metric("⚖️ PCR", pcr)
             st.divider()
             ce_hunt = (m_ce["Strike"] - spot) <= 100 and m_ce["CE_Chg_OI"] < 0
             pe_hunt = (spot - m_pe["Strike"]) <= 100 and m_pe["PE_Chg_OI"] < 0
             if ce_hunt and pcr >= 1.0:
-                st.success(f"🟢 मजबूत खरीद (BUY): {int(m_ce['Strike'])} पर SL कट रहे हैं और PCR ({pcr}) मजबूत है।")
+                st.success(f"🟢 मजबूत खरीद (BUY): {int(m_ce['Strike'])} पर SL कट रहे हैं।")
             elif pe_hunt and pcr <= 1.0:
-                st.error(f"🔴 मजबूत बिक्री (SELL): {int(m_pe['Strike'])} पर SL कट रहे हैं और PCR ({pcr}) कमज़ोर है।")
-            elif ce_hunt:
-                st.info(f"📈 हल्का खरीद संकेत: {int(m_ce['Strike'])} पर SL कट रहे हैं।")
-            elif pe_hunt:
-                st.warning(f"📉 हल्का बिक्री संकेत: {int(m_pe['Strike'])} पर SL कट रहे हैं।")
+                st.error(f"🔴 मजबूत बिक्री (SELL): {int(m_pe['Strike'])} पर SL कट रहे हैं।")
             elif pcr >= 1.25:
-                st.success(f"🟢 रुझान तेज़ी का: PCR ({pcr}) मजबूत है।")
+                st.success(f"🟢 रुझान तेज़ी का (Bullish): PCR {pcr}")
             elif pcr <= 0.75:
-                st.error(f"🔴 रुझान मंदी का: PCR ({pcr}) कमज़ोर है।")
+                st.error(f"🔴 रुझान मंदी का (Bearish): PCR {pcr}")
             else:
-                st.info(f"🟡 इंतज़ार करें (Sideways): PCR ({pcr}) बीच में है।")
+                st.info(f"🟡 इंतज़ार करें (Sideways): PCR {pcr}")
             st.bar_chart(f_df.set_index("Strike")[["CE_OI", "PE_OI"]])
 
     with tab2:
@@ -117,43 +113,33 @@ if len(st.session_state.csv_history) > 0:
             i_res, i_sup = n_abv.loc[n_abv["Res_P"].idxmax()], n_blw.loc[n_blw["Sup_P"].idxmax()]
             s_res, s_sup = abv_s.loc[abv_s["Res_P"].idxmax()], blw_s.loc[blw_s["Sup_P"].idxmax()]
             nc1, nc2 = st.columns(2)
-            nc1.metric("🚧 करीबी Resistance", int(i_res["Strike"]), f"Chg OI: {int(i_res['CE_Chg_OI']):+}")
-            nc2.metric("🛟 करीबी Support", int(i_sup["Strike"]), f"Chg OI: {int(i_sup['PE_Chg_OI']):+}")
+            nc1.metric("🚧 करीबी Resistance", int(i_res["Strike"]), f"Chg: {int(i_res['CE_Chg_OI']):+}")
+            nc2.metric("🛟 करीबी Support", int(i_sup["Strike"]), f"Chg: {int(i_sup['PE_Chg_OI']):+}")
             st.divider()
             if f_df["PE_Chg_OI"].sum() > f_df["CE_Chg_OI"].sum():
                 ent = int(i_sup["Strike"])
                 tgt = (int(s_res["Strike"]) if (i_res["Strike"] - spot) < 30 else int(i_res["Strike"])) - 10
                 st.success("🚀 दिशा: BUY (तेज़ी)")
                 t1, t2, t3 = st.columns(3)
-                t1.metric("🛒 Entry", f"{ent} - {ent + 15}")
-                t2.metric("🎯 Safe Target", f"{tgt}")
-                t3.metric("🛑 Stop-Loss", f"{ent - 25}")
+                t1.metric("🛒 Entry", f"{ent}-{ent+15}")
+                t2.metric("🎯 Safe Exit", f"{tgt}")
+                t3.metric("🛑 SL", f"{ent-25}")
             elif f_df["CE_Chg_OI"].sum() > f_df["PE_Chg_OI"].sum():
                 ent = int(i_res["Strike"])
                 tgt = (int(s_sup["Strike"]) if (spot - i_sup["Strike"]) < 30 else int(i_sup["Strike"])) + 10
                 st.error("🔻 दिशा: SELL (मंदी)")
                 t1, t2, t3 = st.columns(3)
-                t1.metric("🛒 Entry", f"{ent - 15} - {ent}")
-                t2.metric("🎯 Safe Target", f"{tgt}")
-                t3.metric("🛑 Stop-Loss", f"{ent + 25}")
+                t1.metric("🛒 Entry", f"{ent-15}-{ent}")
+                t2.metric("🎯 Safe Exit", f"{tgt}")
+                t3.metric("🛑 SL", f"{ent+25}")
             else:
                 st.info("⚖️ दिशा: NO TRADE")
-            st.divider()
-            trap = False
-            if i_res["CE_Chg_OI"] > 0:
-                st.warning(f"⚠️ सतर्क: {int(i_res['Strike'])} पर +{int(i_res['CE_Chg_OI']):,} नई Call राइटिंग जुड़ी है।")
-                trap = True
-            if i_sup["PE_Chg_OI"] > 0:
-                st.warning(f"⚠️ सतर्क: {int(i_sup['Strike'])} पर +{int(i_sup['PE_Chg_OI']):,} नई Put राइटिंग जुड़ी है।")
-                trap = True
-            if not trap:
-                st.success("✅ करीबी रेंज में रास्ता साफ है।")
 
     with tab3:
         st.subheader("🚀 लाइव 5-Min तुलना और पूरा लेवल मैप")
         with st.expander("➕ बाज़ार की ताकत जोड़ें (Optional: Advances या Equity CSV)"):
             adv = st.number_input("Nifty 50 में कितने शेयर हरे हैं?", 0, 50, 0)
-            eq_csv = st.file_uploader("या Equity Market Watch CSV डालें (Optional)", type=["csv"], key="eq")
+            eq_csv = st.file_uploader("Equity Market Watch CSV डालें (Optional)", type=["csv"], key="eq")
             if eq_csv is not None:
                 eq_df = pd.read_csv(eq_csv)
                 eq_df.columns = [c.strip().replace('"', '') for c in eq_df.columns]
@@ -161,8 +147,7 @@ if len(st.session_state.csv_history) > 0:
                     stks = eq_df[eq_df["SYMBOL"] != "NIFTY 50"].copy()
                     stks["pct"] = pd.to_numeric(stks["% CHANGE"], errors="coerce").fillna(0)
                     adv = int((stks["pct"] > 0).sum())
-                    h_df = stks[stks["SYMBOL"].isin(["HDFCBANK", "ICICIBANK", "RELIANCE", "INFY", "AXISBANK"])]
-                    st.caption(f"📊 Equity CSV: **{adv}/50 हरे** | Top 5 इंजन: **{(h_df['pct'] > 0).sum()} हरे, {(h_df['pct'] < 0).sum()} लाल**")
+                    st.caption(f"📊 Equity CSV से मिला: **{adv}/50 हरे शेयर**")
 
         foc = df[(df["Strike"] >= spot - 300) & (df["Strike"] <= spot + 300)].copy()
         fa, fb = foc[foc["Strike"] >= spot], foc[foc["Strike"] <= spot]
@@ -183,3 +168,20 @@ if len(st.session_state.csv_history) > 0:
                 st.info(f"📌 **फाइल #1 ({hist[0]['time']}) सेव है।** 5-10 मिनट बाद दूसरी CSV डालें।")
             else:
                 has_cmp = True
+                st.caption(f"🔄 तुलना: **नई ({hist[-1]['time']})** बनाम **पिछली ({hist[-2]['time']})**")
+                mrg = pd.merge(foc, hist[-2]["df"][["Strike", "CE_OI", "PE_OI", "CE_Vol", "PE_Vol"]], on="Strike", suffixes=("_n", "_o"))
+                d_ce = (mrg["CE_OI_n"] - mrg["CE_OI_o"]).sum()
+                d_pe = (mrg["PE_OI_n"] - mrg["PE_OI_o"]).sum()
+                ca, cb = st.columns(2)
+                ca.metric("नए Put (Support)", f"{int(d_pe):+,}")
+                cb.metric("नए Call (Resistance)", f"{int(d_ce):+,}")
+            st.divider()
+
+            dist_r, dist_s = int(up_t["Strike"]) - spot, spot - int(dn_t["Strike"])
+            stop_sig, stop_msg = False, ""
+            if has_cmp and d_ce == 0 and d_pe == 0:
+                stop_sig, stop_msg = True, "नया OI नहीं बदला है।"
+            elif dist_r <= 15 and (d_ce > 0 or up_t["CE_Chg_OI"] > 0):
+                stop_sig, stop_msg = True, f"बाज़ार रुकावट ({int(up_t['Strike'])}) पर खड़ा है।"
+            elif dist_s <= 15 and (d_pe > 0 or dn_t["PE_Chg_OI"] > 0):
+                stop_sig, stop_msg = True, f"बाज़ार सपोर्ट ({int(dn_t['Strike'])}) पर खड़ा है।"
