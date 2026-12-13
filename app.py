@@ -17,17 +17,15 @@ def clean_num(val):
 if "csv_history" not in st.session_state:
     st.session_state.csv_history = []
 
-# Secrets से अपने आप API Key उठाने का सिस्टम
 saved_key = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
 
 with st.sidebar:
     st.header("🔑 Optional AI Settings")
     if saved_key:
-        st.success("✅ Google API Key सुरक्षित रूप से सेव है!")
+        st.success("✅ Google API Key सेव है!")
         api_key = saved_key
     else:
         api_key = st.text_input("Google Gemini API Key (सिर्फ चार्ट के लिए)", type="password")
-        st.caption("Streamlit Settings -> Secrets में सेव करने पर बार-बार नहीं डालनी पड़ेगी।")
 
 st.title("📱 Nifty Pro Trading Radar (3-in-1)")
 st.caption("कॉमन ऑटो-मेमोरी, 5-Min Live Compare और Final Entry-Exit प्लान")
@@ -182,3 +180,6 @@ if len(st.session_state.csv_history) > 0:
             hist = st.session_state.csv_history
             d_ce, d_pe, has_cmp = 0.0, 0.0, False
             if len(hist) < 2:
+                st.info(f"📌 **फाइल #1 ({hist[0]['time']}) सेव है।** 5-10 मिनट बाद दूसरी CSV डालें।")
+            else:
+                has_cmp = True
