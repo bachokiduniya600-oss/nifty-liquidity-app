@@ -76,7 +76,7 @@ if len(st.session_state.csv_history) > 0:
     spot = st.number_input("Nifty Spot Price (ज़रूरत हो तो बदलें)", value=est_spot, step=50)
     f_df = df[(df["Strike"] >= spot - 1000) & (df["Strike"] <= spot + 1000)].copy()
 
-    tab1, tab2, tab3 = st.tabs(["📊 App 1: SL & PCR", "🎯 App 2: Entry & Target", "🚀 App 3: 5-Min Compare & Plan"])
+   tab1, tab2, tab3, tab4 = st.tabs(["📊 App 1: SL & PCR", "🎯 App 2: Entry & Target", "🚀 App 3: 5-Min Compare & Plan", "🎨 App 4: SMC Visual Map"])
 
     with tab1:
         pcr = round(f_df["PE_OI"].sum() / f_df["CE_OI"].sum(), 2) if f_df["CE_OI"].sum() > 0 else 0.0
@@ -237,5 +237,70 @@ if len(st.session_state.csv_history) > 0:
                                 st.markdown(res.text)
                             except Exception as e:
                                 st.error(f"एरर आया: {e}")
+    with tab4:
+        st.subheader("🎨 SMC Visual Map (Order Block + Liquidity + Target Box)")
+        st.caption("चार्ट की क्रॉप की हुई फोटो डालें—AI उस पर Order Block, $$$ Liquidity और Entry/Target/SL के रंगीन बॉक्स बना देगा।")
+        smc_img = st.file_uploader("5-Min चार्ट की साफ फोटो अपलोड करें", type=["png", "jpg", "jpeg"], key="smc_pic")
+        if smc_img is not None:
+            base_img = Image.open(smc_img).convert("RGBA")
+            st.image(base_img, caption="आपका अपलोड किया हुआ चार्ट", use_container_width=True)
+            if st.button("🖌️ चार्ट पर SMC लेवल्स और Target बॉक्स बनाएं", type="primary"):
+                if not api_key:
+                    st.error("⚠️ कृपया Streamlit Secrets में अपनी Google API Key डालें।")
+                else:
+                    with st.spinner("AI चार्ट पर Order Block, Liquidity और Entry-Exit बॉक्स बना रहा है..."):
+                        try:
+                            import json
+                            from PIL import ImageDraw
+                            client = genai.Client(api_key=api_key)
+                            smc_prompt = (
+                                "Analyze this 5-minute Nifty chart using Smart Money Concepts (SMC) and return ONLY a valid JSON object (no markdown, no extra text). "
+                                "All coordinates must be normalized integers from 0 to 1000 (0=top/left, 1000=bottom/right). "
+                                "JSON format: "
+                                '{"direction": "BUY or SELL", '
+                                '"ob_box": [ymin, xmin, ymax, xmax], '
+                                '"liq_point": [y, x], '
+                                '"bos_point": [y, x], '
+                                '"entry_y": y_int, '
+                                '"target_y": y_int, '
+                                '"sl_y": y_int, '
+                                '"summary": "2 short lines in Hindi explaining the setup"}'
+                            )
+                            resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=list((smc_prompt, base_img)))
+                            raw_txt = resp.text.strip().replace("```json", "").replace("```", "").strip()
+                            data = json.loads(raw_txt)
+
+                            w, h = base_img.size
+                            overlay = Image.new("RGBA", base_img.size, (255, 255, 255, 0))
+                            draw = ImageDraw.Draw(overlay)
+
+                            # 1. गुलाबी ORDER BLOCK बॉक्स
+                            oy1, ox1, oy2, ox2 = data["ob_box"]
+                            draw.rectangle([ox1*w/1000, oy1*h/1000, ox2*w/1000, oy2*h/1000], fill=(230, 120, 220, 80), outline=(180, 0, 180, 255), width=3)
+                            draw.text((ox1*w/1000 + 10, oy1*h/1000 + 8), "ORDER BLOCK", fill=(140, 0, 140, 255))
+
+                            # 2. $$$ Liquidity और BOS लेबल
+                            ly, lx = data["liq_point"]
+                            draw.text((lx*w/1000, ly*h/1000), "$$$ LIQUIDITY", fill=(0, 0, 0, 255))
+                            by, bx = data["bos_point"]
+                            draw.text((bx*w/1000, by*h/1000), "BOS / Inducement", fill=(0, 80, 200, 255))
+
+                            # 3. दाईं तरफ Green Target और Red Stop-Loss बॉक्स
+                            ey = data["entry_y"] * h / 1000
+                            ty = data["target_y"] * h / 1000
+                            sy = data["sl_y"] * h / 1000
+                            bx_start, bx_end = int(w * 0.68), int(w * 0.92)
+
+                            draw.rectangle([bx_start, min(ey, ty), bx_end, max(ey, ty)], fill=(0, 200, 100, 75), outline=(0, 150, 70, 255), width=2)
+                            draw.text((bx_start + 8, ty), f"TARGET ({data['direction']})", fill=(0, 110, 50, 255))
+
+                            draw.rectangle([bx_start, min(ey, sy), bx_end, max(ey, sy)], fill=(255, 70, 70, 75), outline=(200, 0, 0, 255), width=2)
+                            draw.text((bx_start + 8, sy), "STOP LOSS", fill=(180, 0, 0, 255))
+
+                            final_img = Image.alpha_composite(base_img, overlay).convert("RGB")
+                            st.image(final_img, caption="🎨 AI SMC Visual Map (Order Block + Liquidity + Target/SL)", use_container_width=True)
+                            st.info(f"🧭 **SMC विश्लेषण:** {data['summary']}")
+                        except Exception as e:
+                            st.error(f"चित्र बनाने में हल्की त्रुटि आई (कृपया साफ क्रॉप की हुई चार्ट फोटो डालें): {e}")
 else:
     st.info("👆 NSE की वेबसाइट से Option Chain की CSV फाइल अपलोड करें—तीनों ऐप्स एक साथ चालू हो जाएंगे।")
