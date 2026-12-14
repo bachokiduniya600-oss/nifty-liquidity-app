@@ -76,7 +76,7 @@ if len(st.session_state.csv_history) > 0:
     spot = st.number_input("Nifty Spot Price (ज़रूरत हो तो बदलें)", value=est_spot, step=50)
     f_df = df[(df["Strike"] >= spot - 1000) & (df["Strike"] <= spot + 1000)].copy()
 
-   tab1, tab2, tab3, tab4 = st.tabs(["📊 App 1: SL & PCR", "🎯 App 2: Entry & Target", "🚀 App 3: 5-Min Compare & Plan", "🎨 App 4: SMC Visual Map"])
+    tab1, tab2, tab3, tab4 = st.tabs(["📊 App 1: SL & PCR", "🎯 App 2: Entry & Target", "🚀 App 3: 5-Min Compare & Plan", "🎨 App 4: SMC Visual Map"])
 
     with tab1:
         pcr = round(f_df["PE_OI"].sum() / f_df["CE_OI"].sum(), 2) if f_df["CE_OI"].sum() > 0 else 0.0
